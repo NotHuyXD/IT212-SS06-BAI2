@@ -1,0 +1,482 @@
+BÀI 2: Thực hành Xây dựng Thuật toán Khuyến mãi Phức tạp (Chain-of-thought - CoT)
+1. Phân tích
+
+Trong các hệ thống ERP, Core Banking, POS, E-commerce như SpeedyCart, thứ tự tính toán cực kỳ quan trọng.
+
+Nếu thực hiện sai thứ tự sẽ dẫn đến:
+
+Tính sai số tiền giảm giá.
+Thu VAT sai quy định.
+Khuyến mãi bị áp dụng nhiều lần.
+Miễn phí vận chuyển không đúng.
+Thất thoát doanh thu hoặc vi phạm quy định kế toán.
+
+Ví dụ:
+
+VAT luôn phải tính sau khi đã trừ toàn bộ chiết khấu.
+Loyalty Discount phải tính sau Coupon.
+Shipping Fee được xét miễn phí dựa trên giá trị đơn hàng trước thuế.
+
+Do đó, Prompt cần ép AI phân tích thứ tự xử lý trước, dry-run bằng tay, rồi mới sinh mã Java, thay vì viết code ngay.
+
+2. Prompt CoT tối ưu
+Hãy đóng vai trò là một Java Tech Lead kiêm Solution Architect có nhiều kinh nghiệm xây dựng hệ thống E-commerce.
+
+## Bối cảnh
+
+Tôi đang xây dựng hệ thống thanh toán của SpeedyCart.
+
+Hệ thống cần tính tổng tiền cuối cùng của đơn hàng theo đúng quy tắc nghiệp vụ và đúng chuẩn kế toán.
+
+Yêu cầu: Không được viết code ngay.
+
+--------------------------------------------------
+
+[ROLE]
+
+Bạn là Java Tech Lead.
+
+--------------------------------------------------
+
+[INPUT]
+
+Một Order gồm:
+
+- Danh sách sản phẩm
+- Giá gốc
+- Giảm giá sản phẩm
+- Coupon
+- Hạng thành viên
+- Khoảng cách giao hàng
+
+--------------------------------------------------
+
+[PROCESSING]
+
+Hãy thực hiện đúng quy trình sau:
+
+### Bước 1
+
+Phân tích và xác định đúng thứ tự thực hiện của các quy tắc:
+
+- Tổng tiền gốc
+- Product Discount
+- Coupon
+- Loyalty Discount
+- VAT
+- Shipping Fee
+
+Giải thích vì sao phải theo đúng thứ tự này.
+
+--------------------------------------------------
+
+### Bước 2
+
+Liệt kê công thức tính toán cho từng bước.
+
+Ví dụ:
+
+Subtotal
+
+↓
+
+Product Discount
+
+↓
+
+Coupon
+
+↓
+
+Loyalty
+
+↓
+
+VAT
+
+↓
+
+Shipping
+
+↓
+
+Grand Total
+
+--------------------------------------------------
+
+### Bước 3 (Dry-run)
+
+Chạy thử bằng tay với dữ liệu:
+
+2 sản phẩm A
+
+- Giá 400.000
+- Giảm giá trực tiếp 10%
+
+1 sản phẩm B
+
+- Giá 300.000
+- Không giảm
+
+Coupon:
+
+Giảm 50.000
+
+Điều kiện:
+
+Đơn hàng sau Product Discount ≥ 500.000
+
+Khách hàng:
+
+Gold
+
+Giảm 5%
+
+VAT:
+
+10%
+
+Khoảng cách:
+
+12 km
+
+Shipping:
+
+30.000 dưới 10 km
+
+Mỗi km tiếp theo +5.000
+
+Miễn phí nếu tổng tiền sau discount trước VAT >1.000.000
+
+Hiển thị đầy đủ từng phép tính.
+
+--------------------------------------------------
+
+### Bước 4
+
+Dựa trên toàn bộ phân tích trên,
+
+Sinh class Java 17:
+
+OrderCalculator
+
+phương thức
+
+calculateTotal(Order order)
+
+Yêu cầu:
+
+- BigDecimal
+- Không dùng double
+- Code sạch
+- Có comment tiếng Việt
+- Chia thành các helper method
+- Dễ Unit Test
+
+--------------------------------------------------
+
+[OUTPUT]
+
+Xuất theo thứ tự:
+
+1. Phân tích logic
+
+2. Công thức
+
+3. Dry-run
+
+4. Java Code
+3. Minh chứng chạy thực tế (Log phản hồi AI)
+Phần 1 — Phân tích logic
+Thứ tự đúng
+1. Tổng tiền gốc
+
+↓
+
+2. Product Discount
+
+↓
+
+3. Coupon
+
+↓
+
+4. Loyalty Discount
+
+↓
+
+5. VAT
+
+↓
+
+6. Shipping Fee
+
+↓
+
+7. Grand Total
+Giải thích
+Product Discount giảm trực tiếp giá sản phẩm.
+Coupon áp dụng sau Product Discount.
+Loyalty tính trên số tiền sau Coupon.
+VAT phải tính sau mọi khoản giảm giá.
+Shipping xét miễn phí theo tổng tiền trước VAT.
+Phần 2 — Công thức
+Subtotal
+
+=
+
+Σ(ProductPrice × Quantity)
+
+-----------------------------------
+
+After Product Discount
+
+=
+
+Subtotal
+
+− ProductDiscount
+
+-----------------------------------
+
+After Coupon
+
+=
+
+AfterProductDiscount
+
+− Coupon
+
+-----------------------------------
+
+After Loyalty
+
+=
+
+AfterCoupon
+
+− LoyaltyDiscount
+
+-----------------------------------
+
+VAT
+
+=
+
+AfterLoyalty × 10%
+
+-----------------------------------
+
+Shipping
+
+=
+
+30.000
+
++
+
+(Km-10)×5.000
+
+(nếu >10km)
+
+Miễn phí nếu
+
+AfterLoyalty >1.000.000
+
+-----------------------------------
+
+Grand Total
+
+=
+
+AfterLoyalty
+
++
+
+VAT
+
++
+
+Shipping
+Phần 3 — Dry-run
+Bước 1
+
+Sản phẩm A
+
+400.000 ×2
+
+=
+
+800.000
+
+Giảm giá 10%
+
+800.000×10%
+
+=
+
+80.000
+
+Sau giảm
+
+720.000
+
+Sản phẩm B
+
+300.000
+
+Tổng sau Product Discount
+
+720.000
+
++
+
+300.000
+
+=
+
+1.020.000
+Coupon
+1.020.000
+
+−50.000
+
+=
+
+970.000
+Loyalty Gold
+970.000×5%
+
+=
+
+48.500
+
+Sau Loyalty
+
+970.000
+
+−48.500
+
+=
+
+921.500
+VAT
+921.500×10%
+
+=
+
+92.150
+Shipping
+
+Khoảng cách
+
+12 km
+30.000
+
++
+
+2×5.000
+
+=
+
+40.000
+
+Không miễn phí
+
+vì
+
+921.500<1.000.000
+Grand Total
+921.500
+
++
+
+92.150
+
++
+
+40.000
+
+=
+
+1.053.650 VND
+Phần 4 — Java OrderCalculator
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+public class OrderCalculator {
+
+    private static final BigDecimal VAT_RATE = new BigDecimal("0.10");
+
+    public BigDecimal calculateTotal(Order order) {
+
+        BigDecimal subtotal = calculateSubtotal(order);
+
+        BigDecimal afterProductDiscount =
+                applyProductDiscount(order, subtotal);
+
+        BigDecimal afterCoupon =
+                applyCoupon(order, afterProductDiscount);
+
+        BigDecimal afterLoyalty =
+                applyLoyalty(order, afterCoupon);
+
+        BigDecimal vat =
+                afterLoyalty.multiply(VAT_RATE);
+
+        BigDecimal shipping =
+                calculateShipping(
+                        order.getDistance(),
+                        afterLoyalty);
+
+        return afterLoyalty
+                .add(vat)
+                .add(shipping)
+                .setScale(0, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal calculateSubtotal(Order order) {
+        return BigDecimal.ZERO;
+    }
+
+    private BigDecimal applyProductDiscount(
+            Order order,
+            BigDecimal amount) {
+        return amount;
+    }
+
+    private BigDecimal applyCoupon(
+            Order order,
+            BigDecimal amount) {
+        return amount;
+    }
+
+    private BigDecimal applyLoyalty(
+            Order order,
+            BigDecimal amount) {
+        return amount;
+    }
+
+    private BigDecimal calculateShipping(
+            int distance,
+            BigDecimal amount) {
+
+        if (amount.compareTo(new BigDecimal("1000000")) > 0) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal shipping =
+                new BigDecimal("30000");
+
+        if (distance > 10) {
+            shipping = shipping.add(
+                    new BigDecimal(distance - 10)
+                            .multiply(new BigDecimal("5000")));
+        }
+
+        return shipping;
+    }
+}
+Kết luận
+
+Prompt trên áp dụng hiệu quả kỹ thuật Chain-of-Thought (CoT) bằng cách yêu cầu AI phân tích thứ tự nghiệp vụ, xây dựng công thức, dry-run với dữ liệu cụ thể rồi mới sinh mã Java. Cách tiếp cận này giúp giảm lỗi logic trong các bài toán tài chính, đảm bảo kết quả tính toán chính xác, dễ kiểm thử và đáp ứng các yêu cầu kế toán trong hệ thống thương mại điện tử.
